@@ -81,13 +81,23 @@ def load_packaging_documents(conn: sqlite3.Connection) -> list[Document]:
 def load_shelf_life_documents(conn: sqlite3.Connection) -> list[Document]:
     docs = []
     try:
-        records = _rows_as_dicts(conn, "shelf_life_data")
-    except sqlite3.OperationalError:
-        return docs
+        cursor = conn.execute("""
+            SELECT f.food_type, p.packaging_type, s.temperature_c,
+                   s.humidity_pct, s.shelf_life_days
+            FROM shelf_life_data AS s
+            LEFT JOIN food AS f ON f.food_id = s.food_id
+            LEFT JOIN packaging AS p ON p.packaging_id = s.packaging_id
+        """)
+        cols = [column[0] for column in cursor.description]
+        records = [dict(zip(cols, row)) for row in cursor.fetchall()]
+    except sqlite3.OperationalError as exc:
+        if str(exc) == "no such table: shelf_life_data":
+            return docs
+        raise
     for record in records:
         text = (
-            f"Historical record: {record.get('food_type', 'Unknown food')} stored with "
-            f"{record.get('packaging_type', 'unknown packaging')} at "
+            f"Historical record: {record['food_type'] or 'Unknown food'} stored with "
+            f"{record['packaging_type'] or 'unknown packaging'} at "
             f"{record.get('temperature_c', '?')}°C and {record.get('humidity_pct', '?')}% humidity "
             f"had an observed shelf life of {record.get('shelf_life_days', '?')} days."
         )
