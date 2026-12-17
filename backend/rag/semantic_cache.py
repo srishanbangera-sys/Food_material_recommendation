@@ -33,9 +33,14 @@ def check_cache(question: str) -> dict | None:
     similarity = 1 - distance
 
 
-    if similarity >= config.CACHE_SIMILARITY_THRESHOLD:
+    answer = doc.metadata.get("answer")
+    if (
+        similarity >= config.CACHE_SIMILARITY_THRESHOLD
+        and isinstance(answer, str)
+        and answer.strip()
+    ):
         return {
-            "answer": doc.metadata["answer"],
+            "answer": answer,
             "matched_question": doc.page_content,
             "similarity": round(similarity, 4),
             "provider": doc.metadata.get("provider", "unknown"),
